@@ -29,6 +29,9 @@ namespace Wgi=winrt::Windows::Gaming::Input;
 namespace Custom=winrt::Windows::Gaming::Input::Custom;
 using Microsoft::WRL::ComPtr;
 
+// GameSir session identities; keep in step with G7DeviceCatalog.IsSessionIdentity.
+static constexpr bool IsSessionProduct(uint16_t product) noexcept {return product==0x106B || product==0x109B || product==0x109C;}
+
 struct Apartment {
     HRESULT result=RoInitialize(RO_INIT_MULTITHREADED);
     Apartment(){if(FAILED(result))winrt::throw_hresult(result);}
@@ -128,7 +131,7 @@ struct Factory : winrt::implements<Factory,Custom::ICustomGameControllerFactory>
             const auto vendor=provider.HardwareVendorId(),product=provider.HardwareProductId();
             {std::lock_guard lock(mutex);lastVendor=vendor;lastProduct=product;}
             // This supplementary route is enabled only for Anthony's observed PID.
-            if(vendor!=0x3537 || product!=0x106B){std::lock_guard lock(mutex);++ignored;return nullptr;}
+            if(vendor!=0x3537 || !IsSessionProduct(product)){std::lock_guard lock(mutex);++ignored;return nullptr;}
             auto gip=provider.try_as<Custom::GipGameControllerProvider>();
             if(!gip){std::lock_guard lock(mutex);lastError=E_NOINTERFACE;return nullptr;}
             auto weak=get_weak();
@@ -226,7 +229,7 @@ static void CALLBACK ScopedDevice(GameInputCallbackToken,void* opaque,IGameInput
         {std::lock_guard lock(scope.mutex);++scope.callbacks;}
         if(!(status&GameInputDeviceConnected))return;
         const GameInputDeviceInfo* info{};if(FAILED(device->GetDeviceInfo(&info)) || !info)return;
-        if(info->vendorId!=0x3537 || info->productId!=0x106B)return;
+        if(info->vendorId!=0x3537 || !IsSessionProduct(info->productId))return;
         {std::lock_guard lock(scope.mutex);++scope.matching;}
         std::array<uint8_t,32> root{};memcpy(root.data(),&info->deviceRootId,root.size());
         std::lock_guard lock(scope.mutex);
@@ -238,7 +241,7 @@ static void CALLBACK ScopedDevice(GameInputCallbackToken,void* opaque,IGameInput
 static HRESULT CheckScope(IGameInput* api,IGameInputDevice* device,uint32_t providers,std::wstring& details) {
     if(!(device->GetDeviceStatus()&GameInputDeviceConnected))return GAMEINPUT_E_DEVICE_DISCONNECTED;
     const GameInputDeviceInfo* info{};HRESULT hr=device->GetDeviceInfo(&info);if(FAILED(hr))return hr;
-    if(info->vendorId!=0x3537 || info->productId!=0x106B || info->deviceFamily!=GameInputFamilyXboxOne)return E_ACCESSDENIED;
+    if(info->vendorId!=0x3537 || !IsSessionProduct(info->productId) || info->deviceFamily!=GameInputFamilyXboxOne)return E_ACCESSDENIED;
     ScopeSnapshot scope;scope.selected=info->deviceId;GameInputCallbackToken token{};
     hr=RegisterControllerInventory(api,&scope,ScopedDevice,&token);
     if(FAILED(hr))return hr;
