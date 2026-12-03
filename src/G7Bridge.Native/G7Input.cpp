@@ -137,10 +137,10 @@ API HRESULT __cdecl g7_enumerate(G7Info* items,uint32_t capacity,uint32_t* count
         // child, because HidHide intentionally hides that child from games.
         auto direct=G7Native::ListGipDevices();
         if(!direct.empty()) {
-            std::erase_if(inventory.items,[](auto const& x){return x.product==0x106B;});
+            std::erase_if(inventory.items,[](auto const& x){return G7Native::IsSessionProduct(x.product);});
             for(auto const& root:direct) {
                 if(root.instance.size()+4>=65 || root.location.size()>=512)continue;
-                G7Info item{};item.vendor=0x3537;item.product=0x106B;item.family=1;item.kinds=GameInputKindRawDeviceReport|GameInputKindGamepad;
+                G7Info item{};item.vendor=0x3537;item.product=root.product;item.family=1;item.kinds=GameInputKindRawDeviceReport|GameInputKindGamepad;
                 wcscpy_s(item.id,(L"GIP:"+root.instance).c_str());wcscpy_s(item.key,root.location.c_str());
                 wcscpy_s(item.name,L"GameSir G7 Pro directe GIP");wcscpy_s(item.reports,L"GIP IN 10:60 IN 20:32 OUT 0F:1/2");inventory.items.push_back(item);
             }
@@ -169,9 +169,9 @@ API HRESULT __cdecl g7_open_v2(const wchar_t* idText,void** handle,G7Info* info,
         if(wcsncmp(idText,L"GIP:",4)==0) {
             const auto roots=G7Native::ListGipDevices();
             if(roots.size()!=1 || roots.front().instance!=idText+4 || roots.front().location.size()>=512)return HRESULT_FROM_WIN32(ERROR_DUP_NAME);
-            auto context=std::make_unique<Context>();context->direct=true;context->product=0x106B;context->directInstance=roots.front().instance;
+            auto context=std::make_unique<Context>();context->direct=true;context->product=roots.front().product;context->directInstance=roots.front().instance;
             *stage=10;HRESULT hr=G7Native::OpenDirectVendorChannel(context->directInstance.c_str(),context->vendor);if(FAILED(hr))return hr;
-            context->vendorPrepared=true;*info={};info->vendor=0x3537;info->product=0x106B;info->family=1;info->kinds=GameInputKindRawDeviceReport|GameInputKindGamepad;
+            context->vendorPrepared=true;*info={};info->vendor=0x3537;info->product=roots.front().product;info->family=1;info->kinds=GameInputKindRawDeviceReport|GameInputKindGamepad;
             wcscpy_s(info->key,roots.front().location.c_str());wcscpy_s(info->id,idText);wcscpy_s(info->name,L"GameSir G7 Pro directe GIP");wcscpy_s(info->reports,L"GIP IN 10:60 IN 20:32 OUT 0F:1/2");
             *stage=0;*handle=context.release();return S_OK;
         }
@@ -194,7 +194,7 @@ API HRESULT __cdecl g7_open_v2(const wchar_t* idText,void** handle,G7Info* info,
 API void __cdecl g7_close(void* handle) noexcept {delete static_cast<Context*>(handle);}
 API HRESULT __cdecl g7_rumble(void* handle,uint16_t left,uint16_t right) noexcept {
     if(!handle)return E_INVALIDARG;auto& c=*static_cast<Context*>(handle);
-    if(c.product!=0x106B || !c.vendor)return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
+    if(!G7Native::IsSessionProduct(c.product) || !c.vendor)return HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
     return G7Native::SetVendorRumble(c.vendor,left/65535.0,right/65535.0);
 }
 API HRESULT __cdecl g7_device_instance(void* handle,wchar_t* instance,uint32_t capacity) noexcept {
@@ -232,7 +232,7 @@ API HRESULT __cdecl g7_prepare_vendor(void* handle) noexcept {
     const GameInputDeviceInfo* info{};HRESULT hr=c.device->GetDeviceInfo(&info);
     if(FAILED(hr))return c.vendorResult=hr;
     for(uint32_t i=0;i<info->outputReportCount;++i)if(info->outputReportInfo[i].id==0x0F)return S_FALSE;
-    if(info->vendorId!=0x3537 || info->productId!=0x106B || info->deviceFamily!=GameInputFamilyXboxOne)
+    if(info->vendorId!=0x3537 || !G7Native::IsSessionProduct(info->productId) || info->deviceFamily!=GameInputFamilyXboxOne)
         return c.vendorResult=HRESULT_FROM_WIN32(ERROR_NOT_SUPPORTED);
     return c.vendorResult=G7Native::OpenVendorChannel(c.api.Get(),c.device.Get(),c.vendor);
 }

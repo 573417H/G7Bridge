@@ -29,9 +29,6 @@ namespace Wgi=winrt::Windows::Gaming::Input;
 namespace Custom=winrt::Windows::Gaming::Input::Custom;
 using Microsoft::WRL::ComPtr;
 
-// GameSir session identities; keep in step with G7DeviceCatalog.IsSessionIdentity.
-static constexpr bool IsSessionProduct(uint16_t product) noexcept {return product==0x106B || product==0x109B || product==0x109C;}
-
 struct Apartment {
     HRESULT result=RoInitialize(RO_INIT_MULTITHREADED);
     Apartment(){if(FAILED(result))winrt::throw_hresult(result);}
