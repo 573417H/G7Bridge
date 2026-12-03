@@ -18,6 +18,9 @@ var tests = new (string Name, Action Body)[] {
         True(ReceiverPresence.IsReceiverRoot(@"usb\vid_3537&pid_100a\00CC848C41"));
         True(!ReceiverPresence.IsReceiverRoot(@"USB\VID_3537&PID_100A&MI_00\8&31B07931&0&0000"));
         True(!ReceiverPresence.IsReceiverRoot(@"HID\VID_3537&PID_106B\0000"));
+        True(ReceiverPresence.IsReceiverRoot(@"USB\VID_3537&PID_109C\000092C402F27BBC"));
+        True(ReceiverPresence.IsSessionRoot(@"USB\VID_3537&PID_109C\000092C402F27BBC"));
+        True(PhysicalHidePolicy.IsSelectedModel(@"USB\VID_3537&PID_109C\000092C402F27BBC"));
         True(!ReceiverPresence.IsReceiverRoot(@"USB\VID_3537&PID_0575\7&1441131D&0&4"));
         True(!ReceiverPresence.IsReceiverRoot(@"USB\VID_045E&PID_02FF&IG_00\00&00&0000DF3F3CCA6347"));
     }),
